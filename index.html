@@ -32,6 +32,7 @@ canvas{display:block;width:100%;height:100%}
 h1{font-size:44px;line-height:1.05;margin:0;font-weight:400;color:#fff;text-shadow:0 3px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink),0 -2px 0 var(--ink)}
 .top{margin-bottom:auto;padding:34px 18px 0;text-align:center}
 .top p{display:inline-block;margin:10px 0 0;background:var(--red);color:#fff;border:2.5px solid var(--ink);border-radius:99px;padding:3px 15px}
+.top q{display:block;width:max-content;margin:12px auto 0;position:relative;quotes:none;background:#fff;border:3px solid var(--ink);border-radius:18px;padding:6px 16px;font-size:18px;line-height:1.35}.top q::after{content:'';position:absolute;left:50%;bottom:-10px;width:14px;height:14px;margin-left:-9px;background:#fff;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}@media(max-height:470px){.top q{display:none}}
 h2{font-size:24px;line-height:1.3;margin:0 0 8px;font-weight:400}
 p{margin:0 0 12px}
 .pick{display:grid;gap:10px}
@@ -91,7 +92,7 @@ p{margin:0 0 12px}
   </div>
 
   <div class="cover" id="start">
-    <div class="top"><h1>예화스토리</h1><p>김과학과 깜빡 안개</p></div>
+    <div class="top"><h1>예화스토리</h1><p>김과학의 위험한 칼퇴 사건</p><q>나는 그저 4시 반에<br>퇴근하고 싶었을 뿐이야…</q></div>
     <div class="card">
       <h2>선생님들의 기억을 되찾아 줘!</h2>
       <div id="me">
@@ -549,15 +550,21 @@ function stand(im, x, h, ht, flip, rot = 0){ if (!im.naturalWidth) return; const
 // 시작 화면: 학교 곳곳이 천천히 바뀌고, 모두가 카드 위에 서 있어요
 const GIRL_STAND = new Image(); GIRL_STAND.src = 'girlStand.webp';
 const TITLE = ['kitchenDoor', 'lab', 'kitchen0', 'computer0', 'gym0', 'main0'];
-let cardTop = 0, cardAt = -9;
+let cardTop = 0, topEnd = 0, cardAt = -9, kimBare = null;
+// 시작 화면에서만 고양이 이름표를 지운 김과학 그림
+function bareKim(){ const m = FACE.kimFace; if (kimBare || !m || !m.naturalWidth) return kimBare; kimBare = document.createElement('canvas'); kimBare.width = 432; kimBare.height = 480; const x = kimBare.getContext('2d'); x.drawImage(m, 0, 0, 432, 480); x.clearRect(8, 168, 70, 34); x.clearRect(342, 168, 80, 33); return kimBare; }
 function drawTitle(){
   const each = 4, n = Math.floor(clock / each), q = clock / each - n, show = (k, age, a) => { const im = IMG[TITLE[k % TITLE.length]]; if (!im || !im.naturalWidth) return; c.save(); c.globalAlpha = a; const z = 1.03 + age * .05; c.translate(W / 2, view * .3); c.scale(z, z); c.translate(-W / 2, -view * .3); const hh = Math.max(cardTop + 60, W * 1.25), k2 = Math.max(W / 756, hh / 1230); c.drawImage(im, (W - 756 * k2) / 2, cardTop + 40 - 1230 * k2, 756 * k2, 1344 * k2); c.restore(); };
-  if (clock - cardAt > .5) { cardAt = clock; cardTop = $('start').querySelector('.card').offsetTop * W / $('game').clientWidth; }
+  if (clock - cardAt > .5) { cardAt = clock; const u = W / $('game').clientWidth, t = $('start').querySelector('.top'); cardTop = $('start').querySelector('.card').offsetTop * u; topEnd = (t.offsetTop + t.offsetHeight) * u; t.querySelector('q').style.transform = `translateY(${Math.max(0, cardTop - topEnd - 274) / u}px)`; }
   c.fillStyle = '#efe3cf'; c.fillRect(0, 0, W, view); show(n, q, 1); if (q > .75) show(n + 1, (q - .75) - .25, (q - .75) * 4);
   c.fillStyle = 'rgba(255,246,228,.14)'; c.fillRect(0, 0, W, view);
-  for (let i = 0; i < 8; i++) cloud((i * 83 + clock * (9 + i % 3 * 4)) % 560 - 85, cardTop - 14 - i % 3 * 22, 62, .42);
-  const y = cardTop + 7, z = Math.max(.72, Math.min(1.22, (cardTop - 128) / 190)), hop = i => Math.max(0, Math.sin(clock * 2.4 + i * 1.3) - .55) * 9;
-  [['hwang', 44, 126], ['jung', 292, 122], ['lee', 101, 120], ['chef', 347, 172], ['kim', 228, 124], ['girlStand', 163, 112]].forEach(([im, x, h, f], i) => { const m = im === 'girlStand' ? GIRL_STAND : IMG[im]; if (!m || !m.naturalWidth) return; const H = h * z, w = H * m.naturalWidth / m.naturalHeight; c.drawImage(m, x - w / 2, y - H - hop(i), w, H); });
+  // 뒷줄 선생님들은 안개에 싸이고, 앞줄에는 범인 김과학과 학생만 멀쩡해요
+  const y = cardTop + 8, z = Math.max(.62, Math.min(1.12, (cardTop - topEnd - 14) / 232)), hop = i => Math.max(0, Math.sin(clock * 2.4 + i * 1.3) - .55) * 7;
+  const bust = (m, x, up, h, i, flip) => { const mw = m && (m.naturalWidth || m.width); if (!mw) return; const H = h * z, w = H * mw / (m.naturalHeight || m.height); c.save(); c.translate(x, y - up * z - hop(i)); if (flip) c.scale(-1, 1); c.drawImage(m, -w / 2, -H, w, H); c.restore(); };
+  bust(FACE.hwangFace, 131, 78, 146, 0); bust(FACE.jungFace, 254, 78, 142, 1); bust(FACE.chefFace, 68, 26, 160, 2); bust(FACE.leeFace, 344, 56, 144, 3);
+  for (let i = 0; i < 14; i++) cloud((i * 61 + clock * (9 + i % 3 * 4)) % 560 - 85, y - (22 + i % 3 * 26) * z, 54, .62);
+  for (let i = 0; i < 6; i++) { const d = Math.sin(clock + i) * 5; cloud(-4 + i * 27 + d, y - 24 * z, 42 * z, 1); cloud(-4 + i * 27 - d, y - 8 * z, 42 * z, 1); if (i < 4) { cloud(306 + i * 28 + d, y - 52 * z, 40 * z, 1); cloud(306 + i * 28 - d, y - 24 * z, 46 * z, 1); } } c.globalAlpha = 1;
+  bust(FACE.girlFace, 310, 0, 122, 5, true); bust(bareKim(), 190, 0, 164, 4);
 }
 function drawScene(){
   if (S.open) pic('banner', 195, Y(0) - (S.all ? 322 : 400), 384);
@@ -796,7 +803,7 @@ function chase(){
 }
 function credits(){
   const el = $('credits'), roll = $('roll'), who = [['girlStand', '주인공', NAME], ...MAPS.map(m => [m.img, m.place, m.name]), ['kim', '깜빡 안개', KIM]];
-  roll.innerHTML = `<h3>예화스토리</h3><p>김과학과 깜빡 안개</p><h4>만든 사람</h4><p class="big">예산예화여자고등학교<br>김과학</p><h4>나오는 사람들</h4><ul>${who.map(([im, a]) => `<li><img src="${im}.webp" alt=""><div><small>${a}</small><b></b></div></li>`).join('')}</ul><h4>함께한 고양이</h4><p class="big">꿀이 · 광석이</p><img class="cats" src="kimShyFace.webp" alt=""><h4>발표회에서 만나요</h4><p class="big">합창과 동아리발표회를<br>다 같이 즐기자!</p><h4>마지막으로</h4><p class="big">끝까지 와 줘서 고마워요.<br>화이팅!!!</p>`;
+  roll.innerHTML = `<h3>예화스토리</h3><p>김과학의 위험한 칼퇴 사건</p><h4>만든 사람</h4><p class="big">예산예화여자고등학교<br>김과학</p><h4>나오는 사람들</h4><ul>${who.map(([im, a]) => `<li><img src="${im}.webp" alt=""><div><small>${a}</small><b></b></div></li>`).join('')}</ul><h4>함께한 고양이</h4><p class="big">꿀이 · 광석이</p><img class="cats" src="kimShyFace.webp" alt=""><h4>발표회에서 만나요</h4><p class="big">합창과 동아리발표회를<br>다 같이 즐기자!</p><h4>마지막으로</h4><p class="big">끝까지 와 줘서 고마워요.<br>화이팅!!!</p>`;
   roll.querySelectorAll('li b').forEach((b, i) => { b.textContent = who[i][2]; b.style.fontWeight = 400; });   // 이름은 글자 그대로만 넣어요
   release(); hide('talk', 'pads', 'hud', 'tip'); state = 'cut'; act = null; el.hidden = false; roll.style.animation = 'none'; roll.offsetHeight; roll.style.animation = '';
   let over = false; const t0 = performance.now(), done = () => { if (over) return; over = true; el.hidden = true; el.onclick = roll.onanimationend = null; finish(); };
