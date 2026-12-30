@@ -163,9 +163,13 @@ let ac;
 // 직접 만든 노래 하나를 장소마다 다르게 편곡해요. 한 칸이 8분음표, '-'는 이어서, '.'은 쉼
 const TUNE = ('E4 - G4 - A4 - G4 E4|D4 - E4 G4 - - . .|C4 - E4 - F4 - E4 D4|D4 - - - . . G4 -|E4 - G4 - A4 - C5 A4|G4 - E4 C4 - - D4 E4|F4 - A4 - G4 - E4 D4|C4 - - - . . . .|'
   + 'A4 - - G4 F4 - E4 -|F4 - G4 A4 - - . .|G4 - - F4 E4 - D4 -|E4 - - - . . . .|A4 - - B4 C5 - B4 A4|G4 - A4 G4 E4 - - .|F4 - E4 D4 - - G4 -|C4 - - - . . . .').split('|').flatMap(b => b.split(' '));
-const CHORD = 'C G F G C Am F C F F C Am F C G C'.split(' '), TRI = { C:[48, 52, 55], G:[43, 47, 50], F:[41, 45, 48], Am:[45, 48, 52] };
+const CHORD = 'C G F G C Am F C F F C Am F C G C'.split(' '), TRI = { C:[48, 52, 55], G:[43, 47, 50], F:[41, 45, 48], Am:[45, 48, 52], Em:[40, 43, 47] };
+// 시작 화면 노래: 통통 튀는 밝은 곡
+const POP = 'G4 - E5 - D5 C5 - D5|B4 - D5 - - - G4 A4|C5 - E5 - D5 C5 - A4|A4 - C5 - - - . .|G4 - E5 - D5 C5 - D5|B4 - D5 - G5 - F5 E5|F5 - E5 D5 C5 - A4 -|B4 - - - G4 A4 B4 D5|C5 - C5 A4 C5 - F5 -|D5 - B4 - G4 - A4 B4|E5 - E5 D5 E5 - G5 -|E5 - C5 - A4 - . .|A4 B4 C5 - A4 C5 - F5|E5 - D5 - B4 - G4 -|C5 - E5 - G5 - E5 -|C5 - - - . . . .'.split('|').flatMap(b => b.split(' '));
+const POPCHORD = 'C G Am F C G F G F G Em Am F G C C'.split(' ');
 const note = n => 'C D EF G A B'.indexOf(n[0]) + 12 * (+n[1] + 1);
-const BAND = {   // 빠르기, 음높이 이동, 멜로디 음색, 반주 모양
+const BAND = {
+  title:{ bpm:138, up:2, lead:'flute', style:'fresh', swing:.12, tune:POP, chord:POPCHORD },   // 빠르기, 음높이 이동, 멜로디 음색, 반주 모양
   lab:{ bpm:92, up:-3, lead:'pluck', style:'creep', minor:1 }, kitchen:{ bpm:124, up:0, lead:'marimba', style:'bounce', swing:.16 }, computer:{ bpm:132, up:2, lead:'chip', style:'arp' },
   gym:{ bpm:140, up:5, lead:'brass', style:'march' }, main:{ bpm:126, up:-2, lead:'bell', style:'drive' }, stage:{ bpm:96, up:0, lead:'choir', style:'choir' } };
 let bus = null, tune = '', at = 0, nextT = 0, sound = true; try { sound = localStorage.getItem('yehwa-sound') !== 'off'; } catch (e) {}
@@ -177,6 +181,7 @@ function voice(kind, midi, t, d, v){
   if (kind === 'marimba') { osc('sine', 1, 1); osc('sine', 4, .18); pluck(.42); }
   else if (kind === 'pluck') { osc('triangle', 1, 1); osc('sine', 2, .25); pluck(.7); }
   else if (kind === 'bell') { osc('sine', 1, 1); osc('sine', 3, .22); osc('triangle', 2, .15); pluck(.9); }
+  else if (kind === 'flute') { osc('sine', 1, .9); osc('triangle', 1, .22); osc('sine', 2, .16); hold(.018, .07); }
   else if (kind === 'chip') { osc('square', 1, .34); osc('triangle', 1, .5); hold(.008, .05); }
   else if (kind === 'brass') { osc('sawtooth', 1, .22); osc('triangle', 1, .75, 4); hold(.03, .06); }
   else if (kind === 'choir') { [-9, 0, 8].forEach(x => osc('triangle', 1, .3, x)); osc('sine', 2, .12); hold(.09, .22); }
@@ -189,10 +194,13 @@ function drum(kind, t, v){
   const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), d = kind === 'snare' ? .13 : .04; n.buffer = hiss; f.type = kind === 'snare' ? 'bandpass' : 'highpass'; f.frequency.value = kind === 'snare' ? 1900 : 7000; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); n.connect(f).connect(g).connect(bus); n.start(t); n.stop(t + d + .01);
 }
 function playStep(b, i, t, u){
-  const bar = Math.floor(i / 8), k = i % 8, up = b.up, tri = TRI[CHORD[bar]].map(x => x + up), flat = m => b.minor && [4, 9, 11].includes(((m - up) % 12 + 12) % 12) ? m - 1 : m, n = TUNE[i];
+  const bar = Math.floor(i / 8), k = i % 8, up = b.up, T = b.tune || TUNE, tri = TRI[(b.chord || CHORD)[bar]].map(x => x + up), flat = m => b.minor && [4, 9, 11].includes(((m - up) % 12 + 12) % 12) ? m - 1 : m, n = T[i];
   const ch = tri.map(flat), root = ch[0];
-  if (n !== '-' && n !== '.' && !(b.style === 'creep' && bar % 4 > 1)) { let len = 1; while (TUNE[i + len] === '-') len++; const m = flat(note(n) + up); voice(b.lead, m + (b.style === 'choir' || b.style === 'creep' ? 0 : 12), t, len * u * .94, b.lead === 'choir' ? .13 : .12);
+  if (n !== '-' && n !== '.' && !(b.style === 'creep' && bar % 4 > 1)) { let len = 1; while (T[i + len] === '-') len++; const m = flat(note(n) + up); voice(b.lead, m + (['choir', 'creep', 'fresh'].includes(b.style) ? 0 : 12), t, len * u * .94, b.lead === 'choir' ? .13 : .12);
     if (b.style === 'choir') { voice('choir', ch.map(x => x + 12).filter(x => x < m).pop() || ch[0] + 12, t, len * u * .94, .09); } }
+  if (b.style === 'fresh') {   // 우쿨렐레처럼 엇박 화음, 가벼운 박수, 반짝이는 종소리
+    if (k % 4 === 0 || k === 3) voice('bass', root + (k === 4 ? 7 : 0), t, u, .17); if (k % 2) ch.forEach((x, j) => voice('pluck', x + 12, t + j * .012, u * .5, .042));
+    if (k % 4 === 0) drum('kick', t, .13); if (k % 4 === 2) drum('snare', t, .055); drum('hat', t, k % 2 ? .024 : .012); if (bar % 2 && k > 4) voice('bell', ch[k - 5] + 24, t, u, .04); }
   if (b.style === 'bounce') { if (k % 4 === 0) voice('bass', root - (k ? 5 : 0), t, u, .2); if (k % 4 === 2) ch.forEach(x => voice('marimba', x + 12, t, u, .045)); if (k % 2) drum('hat', t, .025); if (k === 0) drum('kick', t, .16); if (k === 4) drum('snare', t, .05); }
   if (b.style === 'arp') { voice('chip', ch[[0, 1, 2, 1, 0, 2, 1, 2][k]] + 12, t, u * .5, .045); if (k % 4 === 0 || k === 3) voice('bass', root, t, u, .2); if (k % 4 === 0) drum('kick', t, .17); if (k % 4 === 2) drum('snare', t, .05); drum('hat', t, k % 2 ? .03 : .015); }
   if (b.style === 'march') { if (k % 2 === 0) voice('bass', k % 4 ? ch[2] - 12 : root - 12 + 12, t, u, .2); if (k % 2) ch.forEach(x => voice('pluck', x + 12, t, u * .4, .035)); if (k % 4 === 0) drum('kick', t, .2); drum('snare', t, [.02, 0, .07, .025, .02, 0, .07, .045][k] || .001); }
@@ -202,11 +210,11 @@ function playStep(b, i, t, u){
 }
 function music(){
   if (!ac || ac.state !== 'running') return; if (!bus) { bus = ac.createGain(); bus.gain.value = 0; const z = ac.createDynamicsCompressor(); bus.connect(z).connect(ac.destination); }
-  const going = !$('start').hidden ? 'stage' : state === 'end' || S.stage ? 'stage' : S.lab || S.route || S.hush && S.npc && S.npc.fog ? 'lab' : M.id, quiet = !sound || document.hidden ? 0 : !$('talk').hidden || S.route ? .4 : .75;
+  const going = !$('start').hidden ? 'title' : state === 'end' || S.stage ? 'stage' : S.lab || S.route || S.hush && S.npc && S.npc.fog ? 'lab' : M.id, quiet = !sound || document.hidden ? 0 : going === 'title' ? .55 : !$('talk').hidden || S.route ? .4 : .75;
   bus.gain.setTargetAtTime(going ? quiet : 0, ac.currentTime, .12);
   if (going !== tune) { tune = going; at = 0; nextT = ac.currentTime + .12; } if (!tune) return;
   const b = BAND[tune], u = 30 / b.bpm; if (nextT < ac.currentTime - .3) nextT = ac.currentTime + .05;
-  while (nextT < ac.currentTime + .25) { if (quiet) playStep(b, at, nextT + (at % 2 ? u * (b.swing || 0) : 0), u); at = (at + 1) % TUNE.length; nextT += u; }
+  while (nextT < ac.currentTime + .25) { if (quiet) playStep(b, at, nextT + (at % 2 ? u * (b.swing || 0) : 0), u); at = (at + 1) % (b.tune || TUNE).length; nextT += u; }
 }
 setInterval(() => { try { music(); } catch (e) { console.warn(e); } }, 60);
 // 아이폰은 무음 모드면 웹 소리를 끄기 때문에, 음악 재생이라고 알려 줘요
@@ -559,7 +567,8 @@ function drawTitle(){
   // 뒷줄 선생님들은 안개에 싸이고, 앞줄에는 범인 김과학만 멀쩡해요
   const y = cardTop + 8, z = Math.max(.62, Math.min(1.12, (cardTop - topEnd - 14) / 232)), hop = i => Math.max(0, Math.sin(clock * 2.4 + i * 1.3) - .55) * 7;
   const bust = (m, x, up, h, i) => { if (!m || !m.naturalWidth) return; const H = h * z, w = H * m.naturalWidth / m.naturalHeight, k = H / 480; c.save(); c.translate(x, y - up * z - hop(i)); if (m === FACE.kimFace) { c.beginPath(); c.rect(-w, -H - 9, w * 2, H + 18); for (const [a, b, d, e] of TAGS) c.rect(a * k - w / 2, b * k - H, d * k, e * k); c.clip('evenodd'); } c.drawImage(m, -w / 2, -H, w, H); c.restore(); };
-  bust(FACE.hwangFace, 131, 78, 146, 0); bust(FACE.jungFace, 254, 78, 142, 1); bust(FACE.chefFace, 68, 26, 160, 2); bust(FACE.leeFace, 334, 40, 150, 3);
+  bust(FACE.hwangFace, 143, 80, 146, 0); bust(FACE.jungFace, 257, 80, 142, 1); bust(FACE.chefFace, 76, -26, 208, 2);   // 셰프 그림은 얼굴이 작게 그려져 있어서 크게 그리고 아래를 카드 뒤로 숨겨요
+  bust(FACE.leeFace, 334, 40, 150, 3);
   for (let i = 0; i < 14; i++) cloud((i * 61 + clock * (9 + i % 3 * 4)) % 560 - 85, y - (22 + i % 3 * 26) * z, 54, .62);
   for (let i = 0; i < 6; i++) { const d = Math.sin(clock + i) * 5; cloud(-4 + i * 27 + d, y - 24 * z, 42 * z, 1); cloud(-4 + i * 27 - d, y - 8 * z, 42 * z, 1); if (i < 4) { cloud(306 + i * 28 + d, y - 52 * z, 40 * z, 1); cloud(306 + i * 28 - d, y - 24 * z, 46 * z, 1); } } c.globalAlpha = 1;
   bust(FACE.kimFace, 195, 0, 172, 4);
