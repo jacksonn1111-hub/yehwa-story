@@ -14,7 +14,7 @@ body{background:#3a2a4d;color:var(--ink);font:17px/1.5 Jua,"Apple SD Gothic Neo"
 button{font:inherit;color:inherit;cursor:pointer;border:3px solid var(--ink);border-radius:16px;background:#fff;touch-action:manipulation}
 button:focus-visible{outline:4px solid var(--fog);outline-offset:2px}
 [hidden]{display:none!important}
-#game{position:fixed;top:0;bottom:0;left:50%;transform:translateX(-50%);width:min(100vw,62vh);overflow:hidden;background:#f3dfb8;touch-action:none}
+#game{position:fixed;top:0;bottom:0;left:0;right:0;margin:0 auto;width:var(--w,min(100vw,62vh));overflow:hidden;background:#f3dfb8;touch-action:none}
 canvas{display:block;width:100%;height:100%}
 #hud{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
 #hud span,#hud button{background:var(--cream);border:2.5px solid var(--ink);border-radius:99px;padding:4px 13px;font-size:18px;white-space:nowrap}
@@ -97,7 +97,7 @@ p{margin:0 0 12px}
       <div id="me">
         <select id="gr" aria-label="학년"><option value="">학년</option><option>1</option><option>2</option><option>3</option><option value="손님">선생님·손님</option></select>
         <select id="cl" aria-label="반"><option value="">반</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
-        <input id="nm" maxlength="8" autocomplete="off" aria-label="이름" placeholder="이름">
+        <input id="nm" type="text" lang="ko" enterkeyhint="done" aria-label="이름" placeholder="이름">
       </div>
       <p id="ask" hidden></p>
       <div class="pick" id="goRow"><button class="main" id="go" disabled>불러오는 중…</button></div>
@@ -638,10 +638,38 @@ function takeName(){
   const v = $('nm').value.replace(/\s/g, '').slice(0, 8), g = $('gr').value, k = $('cl').value, guest = g === '손님', miss = [!g && ['gr', '학년'], !guest && !k && ['cl', '반'], !v && ['nm', '이름']].filter(Boolean);
   ['gr', 'cl', 'nm'].forEach(id => $(id).classList.toggle('need', miss.some(m => m[0] === id)));
   $('ask').hidden = !miss.length; if (miss.length) { $('ask').textContent = miss.map(m => m[1]).join(', ') + '을' + ' 알려 주세요. 상품을 드릴 때 필요해요!'; return false; }
+  if (HAN.loose(v) && nmOk !== v) { nmOk = v; $('nm').classList.add('need'); $('ask').hidden = false; $('ask').textContent = `이름이 '${v}'로 적혔어요. 맞으면 시작하기를 한 번 더 눌러 주세요.`; return false; }
   NAME = v; ME_ = { g, c:guest ? '-' : k, n:v }; $('nm').blur(); return true;
 }
 $('gr').onchange = () => { $('gr').classList.remove('need'); $('cl').hidden = $('gr').value === '손님'; $('gr').classList.toggle('guest', $('cl').hidden); }; $('cl').onchange = () => $('cl').classList.remove('need');
-$('nm').oninput = () => $('nm').classList.remove('need');
+// 한글 바로잡기: 어떤 안드로이드 앱 브라우저에서는 자모가 풀어져 거꾸로 들어와요(비 → ㅣㅂ). 그럴 때만 순서를 돌리고 글자로 합쳐요
+const HAN = (() => {
+  const C = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'], V = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'], F = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
+  const two = { ㅘ:'ㅗㅏ', ㅙ:'ㅗㅐ', ㅚ:'ㅗㅣ', ㅝ:'ㅜㅓ', ㅞ:'ㅜㅔ', ㅟ:'ㅜㅣ', ㅢ:'ㅡㅣ', ㄳ:'ㄱㅅ', ㄵ:'ㄴㅈ', ㄶ:'ㄴㅎ', ㄺ:'ㄹㄱ', ㄻ:'ㄹㅁ', ㄼ:'ㄹㅂ', ㄽ:'ㄹㅅ', ㄾ:'ㄹㅌ', ㄿ:'ㄹㅍ', ㅀ:'ㄹㅎ', ㅄ:'ㅂㅅ' };
+  const one = Object.fromEntries(Object.entries(two).map(([k, v]) => [v, k])), split = x => two[x] || x;
+  const open = t => [...t].map(ch => { const n = ch.charCodeAt(0) - 0xac00; return n >= 0 && n < 11172 ? C[n / 588 | 0] + split(V[(n % 588) / 28 | 0]) + split(F[n % 28]) : split(ch); }).join('');
+  const join = t => {
+    const a = [...open(t)]; let o = '', i = 0; const isV = x => V.includes(x), isC = x => C.includes(x);
+    while (i < a.length) {
+      if (!isC(a[i]) || !isV(a[i + 1])) { o += a[i++]; continue; }
+      const c = a[i++]; let v = a[i++], f = '';
+      if (one[v + a[i]] && isV(a[i])) v = one[v + a[i++]];
+      if (F.includes(a[i]) && a[i] && !isV(a[i + 1])) { f = a[i++]; if (one[f + a[i]] && !isV(a[i + 1])) f = one[f + a[i++]]; }
+      o += String.fromCharCode(0xac00 + C.indexOf(c) * 588 + V.indexOf(v) * 28 + F.indexOf(f));
+    }
+    return o;
+  };
+  return { join, loose:t => /[ㄱ-ㅣ]/.test(t) };
+})();
+let nmOld = '', nmBad = false, nmOk = '';
+$('nm').oninput = () => {
+  const b = $('nm'), v = b.value; b.classList.remove('need');
+  if (!v) nmBad = false;
+  const front = nmOld && v.length > nmOld.length && v.endsWith(nmOld), add = front ? v.slice(0, v.length - nmOld.length) : '';
+  if (front && /^[ㄱ-ㅣ]+$/.test(v)) nmBad = true;   // 홀로 있는 자모 앞에 자모가 또 끼어들면 거꾸로 들어오는 폰이에요
+  if (nmBad) { const t = HAN.join(front ? nmOld + add : v); if (t !== v) { b.value = t; b.setSelectionRange(t.length, t.length); } }
+  nmOld = b.value;
+};
 // 한 줄 보여주기. 맨 앞 기호로 말하는 사람이 정해져요
 function speak(raw, who, label, next){
   partner = who;
@@ -776,7 +804,7 @@ function credits(){
 }
 // 다음 사람이 이름부터 새로 적게 처음 화면으로
 function restart(){
-  $('card').hidden = $('credits').hidden = true; $('credits').onclick = $('roll').onanimationend = null; sceneEnd = null; act = null; release(); mi = 0; M = MAPS[0]; build(); state = 'start'; NAME = ''; $('nm').value = ''; $('nm').classList.remove('need'); $('gr').value = $('cl').value = ''; $('gr').onchange(); $('cl').classList.remove('need'); $('ask').hidden = true;
+  $('card').hidden = $('credits').hidden = true; $('credits').onclick = $('roll').onanimationend = null; sceneEnd = null; act = null; release(); mi = 0; M = MAPS[0]; build(); state = 'start'; NAME = ''; $('nm').value = nmOld = nmOk = ''; nmBad = false; $('nm').classList.remove('need'); $('gr').value = $('cl').value = ''; $('gr').onchange(); $('cl').classList.remove('need'); $('ask').hidden = true;
   hide('end', 'talk', 'hud', 'pads', 'tip'); $('start').hidden = false;
 }
 function finish(){
@@ -814,7 +842,11 @@ $('game').addEventListener('touchstart', e => { if (state === 'play' && e.target
 
 /* ---------- 화면 ---------- */
 let scale = 1;
-function fit(){ const r = $('game').getBoundingClientRect(), d = Math.min(2.5, devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); scale = cv.width / W; view = cv.height / scale; }
+let fitW = 0;
+function fit(){
+  // 이름을 치느라 자판이 떠서 높이만 줄었을 때는 폭을 그대로 둬요(안드로이드)
+  if (document.activeElement !== $('nm') || innerWidth !== fitW) { fitW = innerWidth; $('game').style.setProperty('--w', Math.min(innerWidth, innerHeight * .62) + 'px'); }
+  const r = $('game').getBoundingClientRect(), d = Math.min(2.5, devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); scale = cv.width / W; view = cv.height / scale; }
 addEventListener('resize', fit); fit(); build();
 let last = 0, acc = 0, tipOld = '';
 function hud(){
