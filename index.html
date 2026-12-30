@@ -41,7 +41,7 @@ p{margin:0 0 12px}
 .who{display:inline-block;background:var(--fog);color:#fff;border-radius:99px;padding:3px 14px;margin-bottom:9px}
 .bad{background:#f6d0c8}.good{background:#cfe8c4}
 #me{display:flex;gap:8px;margin:2px 0 12px}#me select{flex:none;font:inherit;font-size:19px;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 6px 10px 10px;min-width:0;height:54px}#gr{width:88px}#cl{width:72px}#gr.guest{width:148px}#me select:focus{outline:4px solid #ffcf5a}#me .need{border-color:var(--red)!important;background:#ffe9e3!important}
-#ask{color:#b32f1e;font-size:16px;margin:-4px 0 10px}#goRow{grid-template-columns:1fr auto;margin-bottom:10px}#goRow #see{background:#fff;padding:12px 16px}#rank{z-index:7;background:rgba(51,36,28,.45)}#start{z-index:1}
+#ask{color:#b32f1e;font-size:16px;margin:-4px 0 10px}#goRow{margin-bottom:10px}#start{z-index:1}
 .board{margin:0 0 12px;font-size:17px;max-height:39vh;overflow-y:auto}.board .mine{background:#ffe9a8;border-radius:14px;padding:9px 14px;margin:0 0 8px;font-size:19px}.board ol{list-style:none;margin:0;padding:0}.board li{display:grid;grid-template-columns:34px 48px 1fr auto;gap:6px;align-items:center;padding:6px 10px;border-radius:10px}.board li:nth-child(odd){background:#fff}.board li b{font-weight:400;font-size:20px;color:var(--red)}.board li span:last-child{font-variant-numeric:tabular-nums}.board .note{font-size:15px;color:#6b5546;margin:6px 2px}.board button{font-size:17px;padding:9px 16px;min-height:44px}
 #nm{display:block;flex:1;min-width:0;width:100%;height:54px;font:inherit;font-size:20px;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 14px;margin:0;-webkit-user-select:text;user-select:text}#nm:focus{outline:4px solid #ffcf5a}#nm.need{border-color:var(--red);background:#ffe9e3}button:disabled{opacity:.6}
 /* 대화: 두 사람이 마주 보고, 듣는 쪽은 어둡게 */
@@ -100,7 +100,7 @@ p{margin:0 0 12px}
         <input id="nm" maxlength="8" autocomplete="off" aria-label="이름" placeholder="이름">
       </div>
       <p id="ask" hidden></p>
-      <div class="pick" id="goRow"><button class="main" id="go" disabled>불러오는 중…</button><button id="see">랭킹</button></div>
+      <div class="pick" id="goRow"><button class="main" id="go" disabled>불러오는 중…</button></div>
       <div id="test" hidden><p class="lab">시험용 바로 가기</p><div id="jumpTo"></div></div>
     </div>
   </div>
@@ -111,7 +111,6 @@ p{margin:0 0 12px}
   <div id="card" hidden></div>
   <button id="snd" aria-label="소리 켜고 끄기"></button>
 
-  <div class="cover" id="rank" hidden><div class="card"><h2>예화스토리 랭킹</h2><div class="board" id="board2"></div><div class="pick"><button class="main" id="rankX">닫기</button></div></div></div>
   <div class="cover" id="end" hidden><div class="card">
     <h2 id="endT"></h2>
     <p id="best"></p>
@@ -733,38 +732,29 @@ function talkIntro(){
 }
 
 /* ---------- 시작과 끝 ---------- */
-// ---------- 랭킹 ----------  config.js에 주소가 있으면 구글 시트에, 없으면 이 폰에만 적어요
+// ---------- 랭킹 ----------  config.js에 주소가 있으면 구글 시트에 적어요
 const RANK = (() => {
-  const url = (window.YEHWA || {}).url || '', KEY = 'yehwa-local', wait = ms => new Promise(r => setTimeout(r, ms));
+  const url = (window.YEHWA || {}).url || '', wait = ms => new Promise(r => setTimeout(r, ms));
   let id = null, run = 0;
-  const mask = n => n.length < 2 ? n : n.length === 2 ? n[0] + '○' : n[0] + '○'.repeat(n.length - 2) + n[n.length - 1];
-  const local = { all(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } },
-    board(me){ const m = {}; this.all().forEach(r => { const k = r.g + '-' + r.c + ' ' + r.n; if (r.g !== '손님' && (!m[k] || r.t < m[k].t)) m[k] = { k, c:r.g + '-' + r.c, n:r.n, t:r.t }; }); const l = Object.values(m).sort((a, b) => a.t - b.t), i = me ? l.findIndex(x => x.k === me.g + '-' + me.c + ' ' + me.n) : -1;
-      return { ok:true, total:l.length, top:l.slice(0, 10).map((x, j) => ({ r:j + 1, c:x.c, n:mask(x.n), t:x.t })), ...(i < 0 ? {} : { rank:i + 1, best:l[i].t }) }; } };
   async function call(body){
     const stop = new AbortController(), tm = setTimeout(() => stop.abort(), 20000);
     try { const r = await fetch(url, body ? { method:'POST', body:JSON.stringify(body), signal:stop.signal } : { signal:stop.signal }), j = await r.json(); if (!j.ok) throw Object.assign(new Error(j.why || '오류'), { said:true }); return j; } finally { clearTimeout(tm); }
   }
   async function ticket(){ const k = ++run, me = { ...ME_ }; id = null; if (!url) return; for (let i = 0; i < 12 && k === run && !id; i++) { try { const j = await call({ a:'start', ...me }); if (k === run) id = j.id; } catch (e) { await wait(1500 + i * 1500); } } }
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
-  function paint(box, j, mine){
-    box.innerHTML = '';
-    if (mine) box.append(el('div', 'mine', ME_.g === '손님' ? '선생님과 손님 기록은 순위에 넣지 않아요.' : j.rank ? `${NAME}, 지금 ${j.rank}등!` + (j.best < mine.t - .05 ? ` 최고 기록 ${j.best.toFixed(1)}초` : '') : '기록을 받았어요. 순위에 넣기 전에 선생님이 확인할게요.'));
-    if (!j.top.length) { box.append(el('p', 'note', '아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!')); return; }
-    const ol = el('ol'); j.top.forEach(x => { const li = el('li'); li.append(el('b', '', x.r), el('span', '', x.c), el('span', '', x.n), el('span', '', x.t.toFixed(1) + '초')); ol.append(li); }); box.append(ol, el('p', 'note', `모두 ${j.total}명 도전!` + (url ? '' : ' (시험판이라 이 폰의 기록만 보여요)')));
-  }
+  // 순위는 게임하는 사람에게 보여 주지 않고, 잘 보냈는지만 알려 줘요
   async function send(rec){
-    const box = $('board'), me = { ...ME_ }, k = run; box.innerHTML = ''; box.append(el('p', 'note', '기록을 보내는 중이에요…'));
-    if (!url) { try { localStorage.setItem(KEY, JSON.stringify([...local.all(), { ...me, t:Math.round(rec.t * 10) / 10 }].slice(-300))); } catch (e) {} return paint(box, local.board(me), rec); }
+    const box = $('board'), me = { ...ME_ }, k = run, tell = t => box.replaceChildren(el('div', 'mine', t));
+    if (!url) return tell('시험판이라 기록을 보내지 않았어요.');
+    box.replaceChildren(el('p', 'note', '기록을 보내는 중이에요…'));
     const body = { a:'end', ...me, id, ...rec };
-    for (let i = 0; i < 4; i++) { try { const j = await call(body); if (state === 'end' && k === run) paint(box, j, rec); return; } catch (e) { if (e.said) break; await wait(1500 * (i + 1)); } }
+    for (let i = 0; i < 4; i++) { try { await call(body); if (state === 'end' && k === run) tell('기록을 잘 보냈어요!'); return; } catch (e) { if (e.said) break; await wait(1500 * (i + 1)); } }
     if (state !== 'end' || k !== run) return;
-    box.innerHTML = ''; box.append(el('div', 'mine', '기록을 아직 못 보냈어요. 인터넷을 확인하고 다시 눌러 주세요.')); const b = el('button', '', '다시 보내기'); b.onclick = () => send(rec); box.append(b);
+    tell('기록을 아직 못 보냈어요. 인터넷을 확인하고 다시 눌러 주세요.'); const b = el('button', '', '다시 보내기'); b.onclick = () => send(rec); box.append(b);
   }
-  async function show(){ const box = $('board2'); $('rank').hidden = false; box.innerHTML = ''; box.append(el('p', 'note', '불러오는 중이에요…')); try { paint(box, url ? await call() : local.board()); } catch (e) { box.innerHTML = ''; box.append(el('p', 'note', '랭킹을 불러오지 못했어요. 잠시 뒤에 다시 열어 주세요.')); } }
-  return { ticket, send, show };
+  return { ticket, send };
 })();
-$('see').onclick = RANK.show; $('rankX').onclick = () => { $('rank').hidden = true; }; $('test').hidden = !(window.YEHWA || {}).test;
+$('test').hidden = !(window.YEHWA || {}).test;
 const best = () => { try { return +localStorage.getItem('yehwa-best') || 0; } catch (e) { return 0; } };
 const hide = (...ids) => ids.forEach(id => $(id).hidden = true);
 function enter(i){ const k = cam; mi = i; M = MAPS[i]; build(); cam = Math.max(low(), Math.min(0, k)); P.x = 84; release(); hide('start', 'end', 'talk'); $('hud').hidden = $('pads').hidden = false; state = 'play'; beep(440, 660, .1); }
