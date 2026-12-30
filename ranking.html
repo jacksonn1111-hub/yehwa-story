@@ -49,7 +49,7 @@ li span{white-space:nowrap}
 <script src="config.js"></script>
 <script>
 const url = (window.YEHWA || {}).url || '', $ = id => document.getElementById(id), EVERY = 30000;
-let shown = false;
+let shown = false, busy = false, next = 0;
 function fill(id, msg, b){
   $(msg).hidden = b.top.length > 0; $(msg).textContent = '아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!';
   $(id).replaceChildren(...b.top.map(x => {   // 이름은 글자 그대로만 넣어요
@@ -65,13 +65,15 @@ function draw(j){
   $('when').hidden = false; $('when').textContent = new Date().toLocaleTimeString('ko-KR', { hour:'numeric', minute:'2-digit' }) + ' 기준, 30초마다 새로 불러와요';
 }
 async function load(){
+  if (busy) return; busy = true; clearTimeout(next);
   if (!url) { $('msg').textContent = $('gmsg').textContent = '아직 랭킹 시트가 연결되지 않았어요.'; return; }
   if (!document.hidden) try {
     const stop = new AbortController(), tm = setTimeout(() => stop.abort(), 20000);
     try { const j = await (await fetch(url + '?top=50', { signal:stop.signal })).json(); if (!j.ok) throw 0; draw(j); } finally { clearTimeout(tm); }
   } catch (e) { if (shown) $('when').textContent = '새 순위를 못 불러와서 조금 전 순위를 보여 주고 있어요'; else $('msg').textContent = $('gmsg').textContent = '랭킹을 불러오지 못했어요. 곧 다시 해 볼게요.'; }
-  setTimeout(load, EVERY);
+  busy = false; next = setTimeout(load, EVERY);
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });   // 뒤쪽 탭에 있다가 보이면 바로 불러와요
 load();
 </script>
 </body>
