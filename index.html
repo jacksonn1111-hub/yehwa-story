@@ -202,15 +202,17 @@ function playStep(b, i, t, u){
 }
 function music(){
   if (!ac || ac.state !== 'running') return; if (!bus) { bus = ac.createGain(); bus.gain.value = 0; const z = ac.createDynamicsCompressor(); bus.connect(z).connect(ac.destination); }
-  const going = !$('start').hidden ? '' : state === 'end' || S.stage ? 'stage' : S.lab || S.route || S.hush && S.npc && S.npc.fog ? 'lab' : M.id, quiet = !sound || document.hidden ? 0 : !$('talk').hidden || S.route ? .4 : .75;
+  const going = !$('start').hidden ? 'stage' : state === 'end' || S.stage ? 'stage' : S.lab || S.route || S.hush && S.npc && S.npc.fog ? 'lab' : M.id, quiet = !sound || document.hidden ? 0 : !$('talk').hidden || S.route ? .4 : .75;
   bus.gain.setTargetAtTime(going ? quiet : 0, ac.currentTime, .12);
   if (going !== tune) { tune = going; at = 0; nextT = ac.currentTime + .12; } if (!tune) return;
   const b = BAND[tune], u = 30 / b.bpm; if (nextT < ac.currentTime - .3) nextT = ac.currentTime + .05;
   while (nextT < ac.currentTime + .25) { if (quiet) playStep(b, at, nextT + (at % 2 ? u * (b.swing || 0) : 0), u); at = (at + 1) % TUNE.length; nextT += u; }
 }
 setInterval(() => { try { music(); } catch (e) { console.warn(e); } }, 60);
+// 아이폰은 무음 모드면 웹 소리를 끄기 때문에, 음악 재생이라고 알려 줘요
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
 function wake(){ try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) {} }
-addEventListener('pointerdown', wake); addEventListener('pointerup', wake); document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
+['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(n => addEventListener(n, wake, true)); document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
 function beep(f0, f1, d, type = 'square', v = .05){
   if (!sound) return;
   try {
