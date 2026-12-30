@@ -30,7 +30,7 @@ canvas{display:block;width:100%;height:100%}
 .cover{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;overflow-y:auto;touch-action:pan-y}
 .card{background:var(--cream);border-top:4px solid var(--ink);border-radius:26px 26px 0 0;padding:20px 18px 22px}
 h1{font-size:44px;line-height:1.05;margin:0;font-weight:400;color:#fff;text-shadow:0 3px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink),0 -2px 0 var(--ink)}
-.top{margin-bottom:auto;padding:34px 18px 0;text-align:center}
+.top{margin-bottom:auto;padding:clamp(34px,7.5vh,64px) 18px 0;text-align:center}
 .top p{display:inline-block;margin:10px 0 0;background:var(--red);color:#fff;border:2.5px solid var(--ink);border-radius:99px;padding:3px 15px}
 .top q{display:block;width:max-content;margin:12px auto 0;position:relative;quotes:none;background:#fff;border:3px solid var(--ink);border-radius:18px;padding:6px 16px;font-size:18px;line-height:1.35}.top q::after{content:'';position:absolute;left:50%;bottom:-10px;width:14px;height:14px;margin-left:-9px;background:#fff;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(45deg)}@media(max-height:470px){.top q{display:none}}
 h2{font-size:24px;line-height:1.3;margin:0 0 8px;font-weight:400}
@@ -548,22 +548,21 @@ function drawTop(){
 // 장면 전용 그림: 바닥에 선 선생님, 김과학, 퍼지는 안개, 발표회 현수막
 function stand(im, x, h, ht, flip, rot = 0){ if (!im.naturalWidth) return; const w = ht * im.naturalWidth / im.naturalHeight; c.save(); c.translate(x, Y(h) + 1); c.scale(flip ? -1 : 1, 1 + Math.sin(clock * 2) * .006); c.rotate(rot); c.drawImage(im, -w / 2, -ht, w, ht); c.restore(); }
 // 시작 화면: 학교 곳곳이 천천히 바뀌고, 모두가 카드 위에 서 있어요
-const GIRL_STAND = new Image(); GIRL_STAND.src = 'girlStand.webp';
 const TITLE = ['kitchenDoor', 'lab', 'kitchen0', 'computer0', 'gym0', 'main0'];
 let cardTop = 0, topEnd = 0, cardAt = -9;
 const TAGS = [[8, 168, 70, 34], [342, 168, 80, 33]];   // 김과학 그림에서 고양이 이름표 자리: 시작 화면에서는 빼고 그려요
 function drawTitle(){
   const each = 4, n = Math.floor(clock / each), q = clock / each - n, show = (k, age, a) => { const im = IMG[TITLE[k % TITLE.length]]; if (!im || !im.naturalWidth) return; c.save(); c.globalAlpha = a; const z = 1.03 + age * .05; c.translate(W / 2, view * .3); c.scale(z, z); c.translate(-W / 2, -view * .3); const hh = Math.max(cardTop + 60, W * 1.25), k2 = Math.max(W / 756, hh / 1230); c.drawImage(im, (W - 756 * k2) / 2, cardTop + 40 - 1230 * k2, 756 * k2, 1344 * k2); c.restore(); };
-  if (clock - cardAt > .5) { cardAt = clock; const u = W / $('game').clientWidth, t = $('start').querySelector('.top'); cardTop = $('start').querySelector('.card').offsetTop * u; topEnd = (t.offsetTop + t.offsetHeight) * u; t.querySelector('q').style.transform = `translateY(${Math.max(0, cardTop - topEnd - 274) / u}px)`; }
+  if (clock - cardAt > .5) { cardAt = clock; const u = W / $('game').clientWidth, t = $('start').querySelector('.top'); cardTop = $('start').querySelector('.card').offsetTop * u; topEnd = (t.offsetTop + t.offsetHeight) * u; t.style.transform = `translateY(${Math.max(0, cardTop - topEnd - 274) / u}px)`; }
   c.fillStyle = '#efe3cf'; c.fillRect(0, 0, W, view); show(n, q, 1); if (q > .75) show(n + 1, (q - .75) - .25, (q - .75) * 4);
   c.fillStyle = 'rgba(255,246,228,.14)'; c.fillRect(0, 0, W, view);
-  // 뒷줄 선생님들은 안개에 싸이고, 앞줄에는 범인 김과학과 학생만 멀쩡해요
+  // 뒷줄 선생님들은 안개에 싸이고, 앞줄에는 범인 김과학만 멀쩡해요
   const y = cardTop + 8, z = Math.max(.62, Math.min(1.12, (cardTop - topEnd - 14) / 232)), hop = i => Math.max(0, Math.sin(clock * 2.4 + i * 1.3) - .55) * 7;
-  const bust = (m, x, up, h, i, flip) => { if (!m || !m.naturalWidth) return; const H = h * z, w = H * m.naturalWidth / m.naturalHeight, k = H / 480; c.save(); c.translate(x, y - up * z - hop(i)); if (flip) c.scale(-1, 1); if (m === FACE.kimFace) { c.beginPath(); c.rect(-w, -H - 9, w * 2, H + 18); for (const [a, b, d, e] of TAGS) c.rect(a * k - w / 2, b * k - H, d * k, e * k); c.clip('evenodd'); } c.drawImage(m, -w / 2, -H, w, H); c.restore(); };
-  bust(FACE.hwangFace, 131, 78, 146, 0); bust(FACE.jungFace, 254, 78, 142, 1); bust(FACE.chefFace, 68, 26, 160, 2); bust(FACE.leeFace, 344, 56, 144, 3);
+  const bust = (m, x, up, h, i) => { if (!m || !m.naturalWidth) return; const H = h * z, w = H * m.naturalWidth / m.naturalHeight, k = H / 480; c.save(); c.translate(x, y - up * z - hop(i)); if (m === FACE.kimFace) { c.beginPath(); c.rect(-w, -H - 9, w * 2, H + 18); for (const [a, b, d, e] of TAGS) c.rect(a * k - w / 2, b * k - H, d * k, e * k); c.clip('evenodd'); } c.drawImage(m, -w / 2, -H, w, H); c.restore(); };
+  bust(FACE.hwangFace, 131, 78, 146, 0); bust(FACE.jungFace, 254, 78, 142, 1); bust(FACE.chefFace, 68, 26, 160, 2); bust(FACE.leeFace, 334, 40, 150, 3);
   for (let i = 0; i < 14; i++) cloud((i * 61 + clock * (9 + i % 3 * 4)) % 560 - 85, y - (22 + i % 3 * 26) * z, 54, .62);
   for (let i = 0; i < 6; i++) { const d = Math.sin(clock + i) * 5; cloud(-4 + i * 27 + d, y - 24 * z, 42 * z, 1); cloud(-4 + i * 27 - d, y - 8 * z, 42 * z, 1); if (i < 4) { cloud(306 + i * 28 + d, y - 52 * z, 40 * z, 1); cloud(306 + i * 28 - d, y - 24 * z, 46 * z, 1); } } c.globalAlpha = 1;
-  bust(FACE.girlFace, 310, 0, 122, 5, true); bust(FACE.kimFace, 190, 0, 164, 4);
+  bust(FACE.kimFace, 195, 0, 172, 4);
 }
 function drawScene(){
   if (S.open) pic('banner', 195, Y(0) - (S.all ? 322 : 400), 384);
