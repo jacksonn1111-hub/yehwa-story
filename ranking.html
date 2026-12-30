@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>예화스토리 랭킹</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+:root{color-scheme:light;--ink:#33241c;--cream:#fff3da;--red:#d8432f;--soft:#6b5546}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:#3a2a4d;color:var(--ink);font:18px/1.45 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
+main{max-width:1080px;margin:0 auto;padding:28px 16px 40px;display:grid;gap:20px}
+header{text-align:center}
+h1{font-size:clamp(38px,7vw,60px);line-height:1.1;margin:0;font-weight:400;color:#fff;text-shadow:0 3px 0 var(--ink),2px 0 0 var(--ink),-2px 0 0 var(--ink),0 -2px 0 var(--ink)}
+#total{color:#ffd45c;font-size:20px;margin:8px 0 0;min-height:1.45em}
+.card{background:var(--cream);border:4px solid var(--ink);border-radius:26px;padding:16px}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:54px 60px 1fr auto;gap:8px;align-items:center;padding:9px 14px;border-radius:14px;font-size:clamp(20px,2.6vw,25px)}
+li:nth-child(odd){background:#fff}
+li b{font-weight:400;color:var(--red)}
+li span:last-child{font-variant-numeric:tabular-nums}
+li.first{background:#ffcf5a;font-size:clamp(26px,3.6vw,34px)}
+#msg{margin:6px;color:var(--soft)}
+#when{margin:10px 6px 0;font-size:15px;color:var(--soft)}
+aside{text-align:center;align-self:start}
+aside img{display:block;width:min(100%,230px);margin:0 auto 10px;border-radius:12px}
+aside p{margin:0 0 12px;font-size:20px}
+a{display:block;background:var(--red);color:#fff;text-decoration:none;border:3px solid var(--ink);border-radius:16px;padding:12px;font-size:21px}
+a:focus-visible{outline:4px solid #ffcf5a;outline-offset:2px}
+[hidden]{display:none!important}
+@media(min-width:820px){main{grid-template-columns:1fr 290px}header{grid-column:1/-1}}
+@media(max-width:480px){main{padding:24px 10px 32px}.card{padding:12px}li{grid-template-columns:34px 46px 1fr auto;padding:9px 10px}li.first{font-size:23px}}
+li span{white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+  <header><h1>예화스토리 랭킹</h1><p id="total"></p></header>
+  <section class="card" aria-live="polite"><p id="msg">불러오는 중이에요…</p><ol id="list"></ol><p id="when" hidden></p></section>
+  <aside class="card"><img src="qr.png" alt="게임으로 들어가는 QR코드"><p>휴대폰으로 찍으면 바로 시작!</p><a href="./">게임 하러 가기</a></aside>
+</main>
+<script src="config.js"></script>
+<script>
+const url = (window.YEHWA || {}).url || '', $ = id => document.getElementById(id), EVERY = 30000;
+let shown = false;
+function draw(j){
+  shown = true;
+  $('total').textContent = j.total ? `모두 ${j.total}명 도전!` : '';
+  $('msg').hidden = j.top.length > 0; $('msg').textContent = '아직 기록이 없어요. 첫 번째 주인공이 되어 보세요!';
+  $('list').replaceChildren(...j.top.map(x => {   // 이름은 글자 그대로만 넣어요
+    const li = document.createElement('li'); if (x.r === 1) li.className = 'first';
+    [['b', x.r], ['span', x.c], ['span', x.n], ['span', x.t.toFixed(1) + '초']].forEach(([t, v]) => { const e = document.createElement(t); e.textContent = v; li.append(e); });
+    return li;
+  }));
+  $('when').hidden = false; $('when').textContent = new Date().toLocaleTimeString('ko-KR', { hour:'numeric', minute:'2-digit' }) + ' 기준, 30초마다 새로 불러와요';
+}
+async function load(){
+  if (!url) { $('msg').textContent = '아직 랭킹 시트가 연결되지 않았어요.'; return; }
+  if (!document.hidden) try {
+    const stop = new AbortController(), tm = setTimeout(() => stop.abort(), 20000);
+    try { const j = await (await fetch(url + '?top=50', { signal:stop.signal })).json(); if (!j.ok) throw 0; draw(j); } finally { clearTimeout(tm); }
+  } catch (e) { if (shown) $('when').textContent = '새 순위를 못 불러와서 조금 전 순위를 보여 주고 있어요'; else $('msg').textContent = '랭킹을 불러오지 못했어요. 곧 다시 해 볼게요.'; }
+  setTimeout(load, EVERY);
+}
+load();
+</script>
+</body>
+</html>
